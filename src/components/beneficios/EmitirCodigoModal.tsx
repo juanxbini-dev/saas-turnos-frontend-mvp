@@ -109,7 +109,9 @@ export function EmitirCodigoModal({ isOpen, beneficio, onClose, onEmitido }: Emi
           ) : (
             <p className="flex items-start gap-2 text-sm text-yellow-800" role="status">
               <MailX size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-              No se mandó por mail{elegido?.email ? '' : ' porque el cliente no tiene mail cargado'}: pasale el código vos.
+              {resultado.email_sin_cupo
+                ? 'Hoy no quedan mails disponibles: el código le va a llegar solo en estos días. Si lo necesita ya, pasáselo vos.'
+                : `No se mandó por mail${elegido?.email ? '' : ' porque el cliente no tiene mail cargado'}: pasale el código vos.`}
             </p>
           )}
         </div>

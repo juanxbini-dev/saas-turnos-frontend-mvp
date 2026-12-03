@@ -38,10 +38,11 @@ const esEnteroEntre = (valor: string, min: number, max: number): boolean => {
 
 // `topeServidor`: igual que en las otras campañas, un 0 cargado desde afuera y
 // sin tocar no bloquea el guardado de los demás campos.
-export const crearConfigListaViejaSchema = (topeServidor?: string) => z.object({
+// `topeMaximo`: lo que permite el plan de mails (lo dice el backend).
+export const crearConfigListaViejaSchema = (topeServidor?: string, topeMaximo = 100) => z.object({
   tope_diario: z.string().trim().refine(
-    (v) => esEnteroEntre(v, 1, 100) || (v === '0' && topeServidor === '0'),
-    'Poné un número entre 1 y 100'
+    (v) => esEnteroEntre(v, 1, topeMaximo) || (v === '0' && topeServidor === '0'),
+    `Poné un número entre 1 y ${topeMaximo}`
   ),
   dias_recordatorio: z.string().trim().refine((v) => esEnteroEntre(v, 0, 60), 'Poné un número entre 0 y 60'),
 });
@@ -80,7 +81,8 @@ export function CampaniaConfigListaVieja({
   const valoresServidor = useMemo(() => (campania ? valoresDe(campania) : null), [campania]);
   const firma = valoresServidor ? JSON.stringify(valoresServidor) : '';
   const topeServidor = valoresServidor?.tope_diario;
-  const schema = useMemo(() => crearConfigListaViejaSchema(topeServidor), [topeServidor]);
+  const topeMaximo = campania?.avisos.cupo_mails?.tope_diario_maximo;
+  const schema = useMemo(() => crearConfigListaViejaSchema(topeServidor, topeMaximo), [topeServidor, topeMaximo]);
 
   const {
     register,
@@ -158,7 +160,7 @@ export function CampaniaConfigListaVieja({
             inputMode="numeric"
             maxLength={4}
             label="Máximo de mails por día"
-            help="Empezamos de a poco para que los mails no caigan como spam. Después se sube."
+            help={`Empezamos de a poco para que los mails no caigan como spam. Después se sube${topeMaximo ? `, hasta ${topeMaximo}` : ''}.`}
             error={errors.tope_diario?.message}
             readOnly={isSubmitting}
             {...register('tope_diario')}
