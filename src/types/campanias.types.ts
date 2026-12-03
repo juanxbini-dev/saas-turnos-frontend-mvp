@@ -147,6 +147,18 @@ export interface BeneficioResumen {
   porcentaje: number | null;   // null con 'otro'
 }
 
+// Medidor del plan de mails (backend/docs/limite-mails-plan.md). `usados` y
+// `maximo` son de la campaña; `limite` es el del plan; `otros` son los códigos.
+// En el día, null = el plan no tiene límite diario.
+export interface CupoMails {
+  estado: 'ok' | 'por_llegar' | 'limite_dia' | 'limite_mes';
+  dia: { usados: number; maximo: number | null; restante: number | null; limite: number | null; otros: number };
+  mes: { usados: number; maximo: number; restante: number; limite: number; otros: number };
+  reinicia_dia_at: string;      // ISO
+  reinicia_mes: string;         // 'YYYY-MM-DD'
+  tope_diario_maximo: number;   // lo más alto que se puede poner en "Máximo de mails por día"
+}
+
 // Avisos propios del canal mail (plan mails-beneficios §4.3 y beneficios-tipos §3.5)
 export interface CampaniaAvisosListaVieja extends CampaniaAvisos {
   canal: 'email';
@@ -161,6 +173,8 @@ export interface CampaniaAvisosListaVieja extends CampaniaAvisos {
   contactos_total?: number;
   // RESEND_WEBHOOK_SECRET y EMAILS_HMAC_SECRET cargados en el servidor
   resend_configurado: boolean;
+  // Opcional: un backend anterior no lo manda
+  cupo_mails?: CupoMails;
 }
 
 export interface CampaniaListaVieja extends CampaniaBase {
