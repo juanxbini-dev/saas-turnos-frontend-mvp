@@ -92,7 +92,7 @@ const listaVieja = (over: Partial<CampaniaListaVieja> = {}): CampaniaListaVieja 
 const ACTIVO = { id: 'ben-1', nombre: 'Bienvenida', tipo: 'descuento' as const, porcentaje: 20 };
 
 const PREVIEW: ListaViejaVistaPrevia = {
-  pendientes: 2610, recordatorios_pendientes: 4, saldrian_hoy: 50, cupo_restante: 50, mails_dudosos: 37,
+  pendientes: 2610, recordatorios_pendientes: 4, saldrian_hoy: 50, cupo_restante: 50, mails_dudosos: 37, ya_clientes: 80,
   motivos: {},
   muestra: [
     { nombre: 'Laura Díaz', email_enmascarado: 'l***@gmail.com', tipo: 'primero' },

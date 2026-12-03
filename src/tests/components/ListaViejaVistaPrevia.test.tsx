@@ -18,7 +18,7 @@ vi.mock('../../services/campanias.service', async () => {
 });
 
 const DATOS: Datos = {
-  pendientes: 2560, recordatorios_pendientes: 4, saldrian_hoy: 0, cupo_restante: 50, mails_dudosos: 37,
+  pendientes: 2560, recordatorios_pendientes: 4, saldrian_hoy: 0, cupo_restante: 50, mails_dudosos: 37, ya_clientes: 80,
   motivos: { apagada: true, sin_beneficio: true },
   muestra: [
     { nombre: 'Laura Díaz', email_enmascarado: 'l***@gmail.com', tipo: 'primero' },
@@ -44,6 +44,7 @@ describe('ListaViejaVistaPrevia', () => {
     expect(within(tarjeta('Saldrían hoy')).getByText('0')).toBeTruthy();
     expect(within(tarjeta('Cupo que queda hoy')).getByText('50')).toBeTruthy();
     expect(within(tarjeta('Mails dudosos')).getByText('37')).toBeTruthy();
+    expect(within(tarjeta('Ya son clientes')).getByText('80')).toBeTruthy();
 
     const motivos = screen.getByRole('list', { name: 'Por qué hoy no sale nada' });
     expect(within(motivos).getAllByRole('listitem').map((li) => li.textContent)).toEqual([

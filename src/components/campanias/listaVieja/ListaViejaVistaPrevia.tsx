@@ -78,12 +78,13 @@ export function ListaViejaVistaPrevia({ refresco }: ListaViejaVistaPreviaProps) 
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <Tarjeta titulo="Todavía no recibieron el mail" valor={data.pendientes} />
             <Tarjeta titulo="Recordatorios por mandar" valor={data.recordatorios_pendientes} />
             <Tarjeta titulo="Saldrían hoy" valor={data.saldrian_hoy} />
             <Tarjeta titulo="Cupo que queda hoy" valor={data.cupo_restante} />
             <Tarjeta titulo="Mails dudosos" valor={data.mails_dudosos} detalle="Parecen mal escritos: no se les manda." />
+            <Tarjeta titulo="Ya son clientes" valor={data.ya_clientes} detalle="Coinciden con un cliente del sistema: no se les manda." />
           </div>
 
           {motivos.length > 0 && (

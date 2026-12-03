@@ -224,6 +224,7 @@ export const campaniasService = {
       saldrian_hoy: data.saldrian_hoy ?? 0,
       cupo_restante: data.cupo_restante ?? 0,
       mails_dudosos: data.mails_dudosos ?? 0,
+      ya_clientes: data.ya_clientes ?? 0,
       motivos: data.motivos ?? {},
       muestra: data.muestra ?? [],
     };

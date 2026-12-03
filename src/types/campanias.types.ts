@@ -461,6 +461,8 @@ export interface ListaViejaVistaPrevia {
   saldrian_hoy: number;
   cupo_restante: number;
   mails_dudosos: number;
+  // No salen: hoy ya son clientes (mismo mail, teléfono o nombre y apellido)
+  ya_clientes: number;
   motivos: ListaViejaMotivos;
   // Los primeros 20 que saldrían
   muestra: ListaViejaMuestraItem[];
