@@ -1,5 +1,6 @@
-import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { GastosMovimientosProfesional } from './GastosMovimientosProfesional';
 import { Avatar, Button } from '../ui';
 import { formatMoneda } from './gastos.utils';
 import type { GastosDetalleMes, GastosProfesionalMes } from '../../types/gastos.types';
@@ -15,9 +16,10 @@ interface GastosPorProfesionalProps {
 // Una fila por persona: cuánto facturó, cuánto hay que pagarle y cuánto le queda
 // al salón (facturó = pagarle + salón). El dueño va primero, no se le "paga":
 // todo lo suyo queda en el salón. En celular, cards en lugar de tabla.
-// gastos-ingresos-plan P2: quien no cuenta en Gastos (cuenta_en_gastos = false)
-// sigue en la lista con sus números, en gris y con la etiqueta "No cuenta"; los
-// totales ya vienen sin esas filas del backend.
+// Quien no cuenta en Gastos (cuenta_en_gastos = false) no aparece en la lista;
+// los totales ya vienen sin esas filas del backend.
+// Tocar una persona despliega sus turnos y productos del mes (lo que suma su fila),
+// para controlar que lo que se le paga concuerda.
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -35,9 +37,8 @@ export function detalleProfesional(p: GastosProfesionalMes): string {
 const noCuenta = (p: GastosProfesionalMes) => p.cuenta_en_gastos === false;
 
 // Ganancia negativa (un % mal cargado) se muestra tal cual, en rojo, sin truncar.
-// `apagado`: fila de alguien que no cuenta en Gastos, en gris.
-const Monto: React.FC<{ valor: number; fuerte?: boolean; apagado?: boolean }> = ({ valor, fuerte = false, apagado = false }) => (
-  <span className={`tabular-nums ${apagado ? 'text-gray-400' : valor < 0 ? 'text-red-700' : 'text-gray-900'} ${fuerte ? 'font-semibold' : ''}`}>
+const Monto: React.FC<{ valor: number; fuerte?: boolean }> = ({ valor, fuerte = false }) => (
+  <span className={`tabular-nums ${valor < 0 ? 'text-red-700' : 'text-gray-900'} ${fuerte ? 'font-semibold' : ''}`}>
     {valor < 0 ? '−' : ''}{formatMoneda(Math.abs(valor))}
   </span>
 );
@@ -54,24 +55,13 @@ const ChipBaja = () => (
   </span>
 );
 
-const ChipNoCuenta = () => (
-  <span
-    className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium leading-none bg-gray-200 text-gray-700 shrink-0"
-    title="Lo que facturó no entra en Entró y lo que hay que pagarle no entra en Salió. Se cambia en Usuarios."
-    data-testid="chip-no-cuenta"
-  >
-    No cuenta
-  </span>
-);
-
 const Persona: React.FC<{ p: GastosProfesionalMes }> = ({ p }) => (
   <div className="flex items-center gap-2 min-w-0">
-    <Avatar src={p.avatar_url ?? undefined} name={p.nombre} size="sm" className={`!w-7 !h-7 !text-[11px] shrink-0 ${noCuenta(p) ? 'grayscale' : ''}`} />
+    <Avatar src={p.avatar_url ?? undefined} name={p.nombre} size="sm" className="!w-7 !h-7 !text-[11px] shrink-0" />
     <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`text-sm font-medium truncate ${noCuenta(p) ? 'text-gray-500' : 'text-gray-900'}`}>{p.nombre}</span>
+        <span className="text-sm font-medium truncate text-gray-900">{p.nombre}</span>
         {p.es_duenio && <ChipDuenio />}
-        {noCuenta(p) && <ChipNoCuenta />}
         {!p.activo && <ChipBaja />}
       </div>
       <div className="text-xs text-gray-500" data-testid="prof-detalle">{detalleProfesional(p)}</div>
@@ -87,7 +77,25 @@ const LineaDuenio: React.FC<{ monto: number }> = ({ monto }) => (
   </div>
 );
 
+// Botón con la persona: abre y cierra su desplegable
+const BotonPersona: React.FC<{ p: GastosProfesionalMes; abierto: boolean; onClick: () => void; controla: string }> = ({ p, abierto, onClick, controla }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-expanded={abierto}
+    aria-controls={controla}
+    className="flex w-full items-center gap-2 text-left rounded-md -mx-1 px-1 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+    data-testid="prof-toggle"
+    title={abierto ? 'Ocultar turnos y productos' : 'Ver turnos y productos'}
+  >
+    <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
+    <Persona p={p} />
+  </button>
+);
+
 export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ detalle, isLoading, error, onReintentar }) => {
+  // Filas abiertas, por período + profesional: al cambiar de mes arrancan cerradas
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set());
   const encabezado = (
     <div className="px-4 py-3 border-b border-gray-100">
       <h3 className="text-sm font-semibold text-gray-900">Por profesional</h3>
@@ -112,7 +120,7 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
     return <div className="bg-white border border-gray-200 rounded-xl h-40 animate-pulse" data-testid="gastos-por-profesional-cargando" />;
   }
 
-  const filas = detalle.profesionales;
+  const filas = detalle.profesionales.filter((p) => !noCuenta(p));
   if (filas.length === 0) {
     return (
       <section className="bg-white border border-gray-200 rounded-xl overflow-hidden" data-testid="gastos-por-profesional">
@@ -126,8 +134,25 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
   // normalizarDetalle sumando las filas en centavos
   const tot = detalle.totales;
   const clave = (p: GastosProfesionalMes) => p.profesional_id ?? 'sin-asignar';
-  const hayExcluidos = filas.some(noCuenta);
-  const fondoFila = (p: GastosProfesionalMes) => (noCuenta(p) ? 'bg-gray-50' : p.es_duenio ? 'bg-indigo-50/30' : '');
+  const fondoFila = (p: GastosProfesionalMes) => (p.es_duenio ? 'bg-indigo-50/30' : '');
+  const llave = (p: GastosProfesionalMes) => `${detalle.periodo}:${clave(p)}`;
+  const estaAbierto = (p: GastosProfesionalMes) => abiertos.has(llave(p));
+  const alternar = (p: GastosProfesionalMes) =>
+    setAbiertos((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(llave(p))) sig.delete(llave(p));
+      else sig.add(llave(p));
+      return sig;
+    });
+  const desplegable = (p: GastosProfesionalMes) => (
+    <GastosMovimientosProfesional
+      periodo={detalle.periodo}
+      profesionalId={p.profesional_id}
+      esDuenio={p.es_duenio}
+      facturado={p.facturado}
+      aPagar={p.es_duenio ? 0 : p.a_pagar}
+    />
+  );
   const th = 'px-4 py-2 text-xs font-medium text-gray-500 uppercase';
 
   return (
@@ -147,12 +172,21 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
           </thead>
           <tbody className="divide-y divide-gray-100">
             {filas.map((p) => (
-              <tr key={clave(p)} data-testid={`prof-fila-${clave(p)}`} data-cuenta={noCuenta(p) ? 'no' : 'si'} className={fondoFila(p)}>
-                <td className="px-4 py-2"><Persona p={p} /></td>
-                <td className="px-4 py-2 text-right" data-testid="col-facturo"><Monto valor={p.facturado} apagado={noCuenta(p)} /></td>
-                <td className="px-4 py-2 text-right" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} apagado={noCuenta(p)} />}</td>
-                <td className="px-4 py-2 text-right" data-testid="col-salon"><Monto valor={p.ganancia_salon} apagado={noCuenta(p)} /></td>
-              </tr>
+              <React.Fragment key={clave(p)}>
+                <tr data-testid={`prof-fila-${clave(p)}`} className={fondoFila(p)}>
+                  <td className="px-4 py-2">
+                    <BotonPersona p={p} abierto={estaAbierto(p)} onClick={() => alternar(p)} controla={`prof-mov-tabla-${clave(p)}`} />
+                  </td>
+                  <td className="px-4 py-2 text-right" data-testid="col-facturo"><Monto valor={p.facturado} /></td>
+                  <td className="px-4 py-2 text-right" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} />}</td>
+                  <td className="px-4 py-2 text-right" data-testid="col-salon"><Monto valor={p.ganancia_salon} /></td>
+                </tr>
+                {estaAbierto(p) && (
+                  <tr id={`prof-mov-tabla-${clave(p)}`} data-testid={`prof-mov-${clave(p)}`} className="bg-gray-50/60">
+                    <td colSpan={4} className="px-4 py-3 pl-12">{desplegable(p)}</td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
           <tfoot>
@@ -172,22 +206,27 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
       {/* Celular: cards */}
       <div className="md:hidden divide-y divide-gray-100" data-testid="por-profesional-cards">
         {filas.map((p) => (
-          <div key={clave(p)} className={`px-4 py-3 space-y-2 ${fondoFila(p)}`} data-testid={`prof-card-${clave(p)}`} data-cuenta={noCuenta(p) ? 'no' : 'si'}>
-            <Persona p={p} />
+          <div key={clave(p)} className={`px-4 py-3 space-y-2 ${fondoFila(p)}`} data-testid={`prof-card-${clave(p)}`}>
+            <BotonPersona p={p} abierto={estaAbierto(p)} onClick={() => alternar(p)} controla={`prof-mov-card-${clave(p)}`} />
             <dl className="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt className="text-gray-500">Facturó</dt>
-                <dd className="text-sm" data-testid="col-facturo"><Monto valor={p.facturado} apagado={noCuenta(p)} /></dd>
+                <dd className="text-sm" data-testid="col-facturo"><Monto valor={p.facturado} /></dd>
               </div>
               <div>
                 <dt className="text-gray-500">Hay que pagarle</dt>
-                <dd className="text-sm" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} apagado={noCuenta(p)} />}</dd>
+                <dd className="text-sm" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} />}</dd>
               </div>
               <div>
                 <dt className="text-gray-500">Le queda al salón</dt>
-                <dd className="text-sm" data-testid="col-salon"><Monto valor={p.ganancia_salon} apagado={noCuenta(p)} /></dd>
+                <dd className="text-sm" data-testid="col-salon"><Monto valor={p.ganancia_salon} /></dd>
               </div>
             </dl>
+            {estaAbierto(p) && (
+              <div id={`prof-mov-card-${clave(p)}`} className="rounded-lg bg-gray-50 px-3 py-2" data-testid={`prof-mov-card-${clave(p)}`}>
+                {desplegable(p)}
+              </div>
+            )}
           </div>
         ))}
         <div className="px-4 py-3 bg-gray-50 space-y-1" data-testid="prof-total-card">
@@ -209,12 +248,6 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
           {tot.facturado_duenio > 0 && <LineaDuenio monto={tot.facturado_duenio} />}
         </div>
       </div>
-
-      {hayExcluidos && (
-        <p className="px-4 py-2 border-t border-gray-100 text-xs text-gray-500" data-testid="prof-nota-no-cuenta">
-          Las filas en gris no cuentan en Gastos: no suman al total ni a "Entró" y "Salió". Se cambia en Usuarios.
-        </p>
-      )}
     </section>
   );
 };

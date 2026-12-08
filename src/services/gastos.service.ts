@@ -3,6 +3,7 @@ import { sumarMontos } from '../components/gastos/gastos.utils';
 import { cacheService } from '../cache/cache.service';
 import { buildKey, ENTITIES } from '../cache/key.builder';
 import type {
+  GastosMovimientosProfesional,
   GastosAccesoFallo,
   GastosMes,
   GastosMesApi,
@@ -207,6 +208,13 @@ export const gastosService = {
   async getDetalle(periodo: string): Promise<GastosDetalleMes> {
     const response = await axiosInstance.get(`${BASE}/detalle?periodo=${periodo}`, conToken());
     return normalizarDetalle(response.data.data as GastosDetalleMesApi);
+  },
+
+  // profesionalId null = la fila "Sin profesional asignado"
+  async getMovimientosProfesional(periodo: string, profesionalId: string | null): Promise<GastosMovimientosProfesional> {
+    const id = encodeURIComponent(profesionalId ?? 'sin-asignar');
+    const response = await axiosInstance.get(`${BASE}/profesionales/${id}/movimientos?periodo=${periodo}`, conToken());
+    return response.data.data;
   },
 
   async getEvolucion(desde: string, hasta: string): Promise<GastosEvolucionPunto[]> {
