@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDownToLine, ArrowUpFromLine, Info, Scale, TrendingUp, TrendingDown } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpFromLine, Scale, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatMoneda } from './gastos.utils';
 import type { GastosDetalleMes, GastosResumen } from '../../types/gastos.types';
 
@@ -37,12 +37,6 @@ export function desgloseEntro(resumen: GastosResumen, detalle: GastosDetalleMes 
   return { facturado, cargados };
 }
 
-// Lo facturado por quienes no cuentan en Gastos: no suma a nada, pero se avisa
-// para que no parezca que falta plata.
-export function facturadoExcluido(resumen: GastosResumen, detalle: GastosDetalleMes | null): number {
-  return resumen.facturado_excluido ?? detalle?.totales.facturado_excluido ?? 0;
-}
-
 // Tres números en el idioma del dueño: cuánto entró, cuánto salió y cuánto quedó.
 // Todo lo demás (fijos, variables, a profesionales) vive en la lista, no acá.
 export const GastosResumenSimple: React.FC<GastosResumenSimpleProps> = ({ resumen, detalle, isLoading }) => {
@@ -75,7 +69,6 @@ export const GastosResumenSimple: React.FC<GastosResumenSimpleProps> = ({ resume
     ? `${ingresos.turnos_cobrados} ${ingresos.turnos_cobrados === 1 ? 'turno cobrado' : 'turnos cobrados'}`
     : '';
   const desglose = desgloseEntro(resumen, detalle);
-  const excluido = facturadoExcluido(resumen, detalle);
 
   return (
     <div className="space-y-2">
@@ -114,12 +107,6 @@ export const GastosResumenSimple: React.FC<GastosResumenSimpleProps> = ({ resume
           </span>
         </div>
       </div>
-      {excluido > 0 && (
-        <p className="flex items-start gap-1.5 text-xs text-gray-500 px-1" data-testid="nota-excluido">
-          <Info size={13} className="shrink-0 mt-0.5 text-gray-400" aria-hidden="true" />
-          <span>No cuenta: {formatMoneda(excluido)} facturado por quienes no cuentan en Gastos (se cambia en Usuarios).</span>
-        </p>
-      )}
     </div>
   );
 };

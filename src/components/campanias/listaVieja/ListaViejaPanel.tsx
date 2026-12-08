@@ -9,6 +9,7 @@ import { useBloqueoPorToken } from '../CampaniasGate';
 import { CampaniaEstadoCard } from '../CampaniaEstadoCard';
 import { CampaniaConfigListaVieja } from './CampaniaConfigListaVieja';
 import { ListaViejaVistaPrevia, TEXTO_SIN_BAJA } from './ListaViejaVistaPrevia';
+import { MedidorMails } from './MedidorMails';
 import { ListaViejaHistorial } from './ListaViejaHistorial';
 import { ListaViejaMetricas } from './ListaViejaMetricas';
 import type { Campania, CampaniaListaVieja } from '../../../types/campanias.types';
@@ -123,6 +124,10 @@ export function ListaViejaPanel() {
           onBeneficioCambiado={handleBeneficioCambiado}
         />
       </div>
+
+      {listaVieja?.avisos.cupo_mails && (
+        <MedidorMails cupo={listaVieja.avisos.cupo_mails} activa={listaVieja.activa} />
+      )}
 
       <ListaViejaVistaPrevia refresco={refresco} />
       <ListaViejaHistorial />

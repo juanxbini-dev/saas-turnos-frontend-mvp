@@ -125,6 +125,8 @@ export interface CodigoEmitido {
   codigo: string;
   vence_at: string;
   email_enviado: boolean;
+  // Hoy no quedan mails en el plan: el mail sale solo cuando haya lugar
+  email_sin_cupo?: boolean;
   // La persona ya tenía un código vivo de este beneficio: se devuelve ese
   ya_existia?: boolean;
 }

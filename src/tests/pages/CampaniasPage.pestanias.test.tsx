@@ -45,7 +45,7 @@ vi.mock('../../services/campanias.service', async () => {
       actualizarCampania: vi.fn(),
       // La pestaña por mail tiene sus propias llamadas (se prueban en CampaniasPage.listaVieja)
       getVistaPreviaListaVieja: () => Promise.resolve({
-        pendientes: 0, recordatorios_pendientes: 0, saldrian_hoy: 0, cupo_restante: 0, mails_dudosos: 0, motivos: {}, muestra: [],
+        pendientes: 0, recordatorios_pendientes: 0, saldrian_hoy: 0, cupo_restante: 0, mails_dudosos: 0, ya_clientes: 0, motivos: {}, muestra: [],
       }),
       getEnviosListaVieja: () => Promise.resolve({ items: [], total: 0, pagina: 1, por_pagina: 20 }),
       getMetricasListaVieja: () => Promise.resolve({

@@ -239,9 +239,10 @@ describe('GastosResumenSimple con ingresos cargados y gente que no cuenta', () =
     expect(texto(screen.getByTestId('entro-desglose'))).toBe(`${moneda(1000000)} facturado + ${moneda(190000)} de ingresos cargados`);
   });
 
-  it('con facturado_excluido > 0 aparece la nota "No cuenta"', () => {
+  it('con facturado_excluido > 0 no aparece ninguna nota de quienes no cuentan', () => {
     render(<GastosResumenSimple resumen={RESUMEN} detalle={DETALLE} isLoading={false} />);
-    expect(texto(screen.getByTestId('nota-excluido'))).toMatch(new RegExp(`^No cuenta: ${moneda(630000).replace(/[$.]/g, '\\$&')} facturado por quienes no cuentan en Gastos`));
+    expect(screen.queryByTestId('nota-excluido')).not.toBeInTheDocument();
+    expect(screen.queryByText(/no cuenta/i)).not.toBeInTheDocument();
   });
 
   it('sin ingresos cargados ni excluidos queda como siempre', () => {
@@ -269,25 +270,26 @@ describe('GastosQueEntro', () => {
 });
 
 describe('GastosPorProfesional con "No cuenta"', () => {
-  it('quien no cuenta sigue en la tabla, en gris y con la etiqueta; el total es el del backend', () => {
+  it('quien no cuenta no aparece en la tabla; el total es el del backend', () => {
     render(<GastosPorProfesional detalle={DETALLE} isLoading={false} />);
     const tabla = screen.getByTestId('por-profesional-tabla');
 
-    const filaDani = within(tabla).getByTestId('prof-fila-p-dani');
-    expect(filaDani).toHaveAttribute('data-cuenta', 'no');
-    expect(within(filaDani).getByTestId('chip-no-cuenta')).toHaveTextContent('No cuenta');
-    expect(within(filaDani).getByTestId('col-facturo').firstElementChild).toHaveClass('text-gray-400');
-
-    const filaAna = within(tabla).getByTestId('prof-fila-p-ana');
-    expect(within(filaAna).queryByTestId('chip-no-cuenta')).not.toBeInTheDocument();
-
+    expect(within(tabla).queryByTestId('prof-fila-p-dani')).not.toBeInTheDocument();
+    expect(within(tabla).getByTestId('prof-fila-p-ana')).toBeInTheDocument();
     expect(texto(within(within(tabla).getByTestId('prof-total')).getByTestId('col-facturo'))).toBe(moneda(1000000));
-    expect(screen.getByTestId('prof-nota-no-cuenta')).toBeInTheDocument();
+    expect(screen.queryByText(/no cuenta/i)).not.toBeInTheDocument();
   });
 
-  it('en celular también lleva la etiqueta', () => {
+  it('en celular tampoco aparece', () => {
     render(<GastosPorProfesional detalle={DETALLE} isLoading={false} />);
-    expect(within(screen.getByTestId('prof-card-p-dani')).getByTestId('chip-no-cuenta')).toBeInTheDocument();
+    expect(screen.queryByTestId('prof-card-p-dani')).not.toBeInTheDocument();
+    expect(screen.getByTestId('prof-card-p-ana')).toBeInTheDocument();
+  });
+
+  it('si nadie cuenta, muestra el estado vacío', () => {
+    const soloExcluidos = { ...DETALLE, profesionales: DETALLE.profesionales.map((p) => ({ ...p, cuenta_en_gastos: false })) };
+    render(<GastosPorProfesional detalle={soloExcluidos} isLoading={false} />);
+    expect(screen.getByText('Todavía no se cobró nada este mes.')).toBeInTheDocument();
   });
 });
 

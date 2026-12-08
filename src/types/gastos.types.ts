@@ -188,9 +188,9 @@ export interface GastosProfesionalMes {
   canjes: number;              // servicios + unidades entregadas en canje
   unidades_vendidas: number;
   pendiente_cobro: number;     // hecho sin cobrar, no suma a nada
-  // false = no cuenta en Gastos este mes (se elige en Usuarios): sigue en la
-  // tabla con sus números, en gris, pero no suma a los totales. normalizarDetalle
-  // lo completa con true si el backend no lo manda.
+  // false = no cuenta en Gastos este mes (se elige en Usuarios): no se muestra
+  // en la tabla ni suma a los totales. normalizarDetalle lo completa con true si
+  // el backend no lo manda.
   cuenta_en_gastos?: boolean;
 }
 
@@ -359,3 +359,37 @@ export const METODOS_PAGO_GASTO: { value: GastoMetodoPago; label: string }[] = [
   { value: 'tarjeta', label: 'Tarjeta' },
   { value: 'debito_automatico', label: 'Débito automático' },
 ];
+
+// GET /api/gastos/profesionales/:id/movimientos: lo que suma una fila de "Por
+// profesional". Pendientes afuera, canjes adentro (importe 0).
+export interface GastosMovimientoTurno {
+  turno_id: string;
+  fecha: string;            // YYYY-MM-DD
+  hora: string | null;      // HH:MM
+  cliente: string;
+  servicio: string;
+  metodo_pago: string;
+  facturado: number;
+  a_pagar: number;          // 0 si la comisión se canceló o es el dueño
+  comision_cancelada: boolean;
+}
+
+export interface GastosMovimientoProducto {
+  venta_id: string;
+  fecha: string;
+  producto: string;
+  cantidad: number;
+  cliente: string | null;
+  metodo_pago: string;
+  facturado: number;
+  a_pagar: number;
+}
+
+export interface GastosMovimientosProfesional {
+  periodo: string;
+  profesional_id: string | null;
+  es_duenio: boolean;
+  turnos: GastosMovimientoTurno[];
+  productos: GastosMovimientoProducto[];
+  totales: { facturado: number; a_pagar: number };
+}
