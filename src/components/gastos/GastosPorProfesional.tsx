@@ -1,5 +1,6 @@
-import React from 'react';
-import { AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { GastosMovimientosProfesional } from './GastosMovimientosProfesional';
 import { Avatar, Button } from '../ui';
 import { formatMoneda } from './gastos.utils';
 import type { GastosDetalleMes, GastosProfesionalMes } from '../../types/gastos.types';
@@ -17,6 +18,8 @@ interface GastosPorProfesionalProps {
 // todo lo suyo queda en el salón. En celular, cards en lugar de tabla.
 // Quien no cuenta en Gastos (cuenta_en_gastos = false) no aparece en la lista;
 // los totales ya vienen sin esas filas del backend.
+// Tocar una persona despliega sus turnos y productos del mes (lo que suma su fila),
+// para controlar que lo que se le paga concuerda.
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
@@ -74,7 +77,25 @@ const LineaDuenio: React.FC<{ monto: number }> = ({ monto }) => (
   </div>
 );
 
+// Botón con la persona: abre y cierra su desplegable
+const BotonPersona: React.FC<{ p: GastosProfesionalMes; abierto: boolean; onClick: () => void; controla: string }> = ({ p, abierto, onClick, controla }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-expanded={abierto}
+    aria-controls={controla}
+    className="flex w-full items-center gap-2 text-left rounded-md -mx-1 px-1 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+    data-testid="prof-toggle"
+    title={abierto ? 'Ocultar turnos y productos' : 'Ver turnos y productos'}
+  >
+    <ChevronDown size={16} className={`shrink-0 text-gray-400 transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
+    <Persona p={p} />
+  </button>
+);
+
 export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ detalle, isLoading, error, onReintentar }) => {
+  // Filas abiertas, por período + profesional: al cambiar de mes arrancan cerradas
+  const [abiertos, setAbiertos] = useState<Set<string>>(() => new Set());
   const encabezado = (
     <div className="px-4 py-3 border-b border-gray-100">
       <h3 className="text-sm font-semibold text-gray-900">Por profesional</h3>
@@ -114,6 +135,24 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
   const tot = detalle.totales;
   const clave = (p: GastosProfesionalMes) => p.profesional_id ?? 'sin-asignar';
   const fondoFila = (p: GastosProfesionalMes) => (p.es_duenio ? 'bg-indigo-50/30' : '');
+  const llave = (p: GastosProfesionalMes) => `${detalle.periodo}:${clave(p)}`;
+  const estaAbierto = (p: GastosProfesionalMes) => abiertos.has(llave(p));
+  const alternar = (p: GastosProfesionalMes) =>
+    setAbiertos((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(llave(p))) sig.delete(llave(p));
+      else sig.add(llave(p));
+      return sig;
+    });
+  const desplegable = (p: GastosProfesionalMes) => (
+    <GastosMovimientosProfesional
+      periodo={detalle.periodo}
+      profesionalId={p.profesional_id}
+      esDuenio={p.es_duenio}
+      facturado={p.facturado}
+      aPagar={p.es_duenio ? 0 : p.a_pagar}
+    />
+  );
   const th = 'px-4 py-2 text-xs font-medium text-gray-500 uppercase';
 
   return (
@@ -133,12 +172,21 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
           </thead>
           <tbody className="divide-y divide-gray-100">
             {filas.map((p) => (
-              <tr key={clave(p)} data-testid={`prof-fila-${clave(p)}`} className={fondoFila(p)}>
-                <td className="px-4 py-2"><Persona p={p} /></td>
-                <td className="px-4 py-2 text-right" data-testid="col-facturo"><Monto valor={p.facturado} /></td>
-                <td className="px-4 py-2 text-right" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} />}</td>
-                <td className="px-4 py-2 text-right" data-testid="col-salon"><Monto valor={p.ganancia_salon} /></td>
-              </tr>
+              <React.Fragment key={clave(p)}>
+                <tr data-testid={`prof-fila-${clave(p)}`} className={fondoFila(p)}>
+                  <td className="px-4 py-2">
+                    <BotonPersona p={p} abierto={estaAbierto(p)} onClick={() => alternar(p)} controla={`prof-mov-tabla-${clave(p)}`} />
+                  </td>
+                  <td className="px-4 py-2 text-right" data-testid="col-facturo"><Monto valor={p.facturado} /></td>
+                  <td className="px-4 py-2 text-right" data-testid="col-pagarle">{p.es_duenio ? <SinPagar /> : <Monto valor={p.a_pagar} />}</td>
+                  <td className="px-4 py-2 text-right" data-testid="col-salon"><Monto valor={p.ganancia_salon} /></td>
+                </tr>
+                {estaAbierto(p) && (
+                  <tr id={`prof-mov-tabla-${clave(p)}`} data-testid={`prof-mov-${clave(p)}`} className="bg-gray-50/60">
+                    <td colSpan={4} className="px-4 py-3 pl-12">{desplegable(p)}</td>
+                  </tr>
+                )}
+              </React.Fragment>
             ))}
           </tbody>
           <tfoot>
@@ -159,7 +207,7 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
       <div className="md:hidden divide-y divide-gray-100" data-testid="por-profesional-cards">
         {filas.map((p) => (
           <div key={clave(p)} className={`px-4 py-3 space-y-2 ${fondoFila(p)}`} data-testid={`prof-card-${clave(p)}`}>
-            <Persona p={p} />
+            <BotonPersona p={p} abierto={estaAbierto(p)} onClick={() => alternar(p)} controla={`prof-mov-card-${clave(p)}`} />
             <dl className="grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt className="text-gray-500">Facturó</dt>
@@ -174,6 +222,11 @@ export const GastosPorProfesional: React.FC<GastosPorProfesionalProps> = ({ deta
                 <dd className="text-sm" data-testid="col-salon"><Monto valor={p.ganancia_salon} /></dd>
               </div>
             </dl>
+            {estaAbierto(p) && (
+              <div id={`prof-mov-card-${clave(p)}`} className="rounded-lg bg-gray-50 px-3 py-2" data-testid={`prof-mov-card-${clave(p)}`}>
+                {desplegable(p)}
+              </div>
+            )}
           </div>
         ))}
         <div className="px-4 py-3 bg-gray-50 space-y-1" data-testid="prof-total-card">
