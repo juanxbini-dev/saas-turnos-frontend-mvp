@@ -45,15 +45,26 @@ function formatFecha(fecha: string): string {
   return `${parts[2]} ${months[parseInt(parts[1]) - 1]} ${parts[0]}`;
 }
 
-function isUpcoming(turno: TurnoInfo): boolean {
-  const fechaStr = turno.fecha.slice(0, 10);
-  const horaStr = turno.hora.slice(0, 5);
-  const dt = new Date(`${fechaStr}T${horaStr}:00-03:00`);
-  return dt > new Date();
+// Mismo límite que el backend (CancelarTurnoPublicUseCase): a 24 hs o menos no se cancela online
+const LIMITE_HORAS_CANCELACION = 24;
+
+function fechaHoraTurno(turno: TurnoInfo): Date {
+  return new Date(`${turno.fecha.slice(0, 10)}T${turno.hora.slice(0, 5)}:00-03:00`); // Argentina UTC-3
 }
 
-function isCancelable(turno: TurnoInfo): boolean {
+function isUpcoming(turno: TurnoInfo): boolean {
+  return fechaHoraTurno(turno) > new Date();
+}
+
+/** Turno que viene y sigue en pie (se muestra en "Próximo turno" y en la lista para cancelar) */
+function isProximo(turno: TurnoInfo): boolean {
   return ['pendiente', 'confirmado'].includes(turno.estado) && isUpcoming(turno);
+}
+
+/** Ya pasó el límite: se muestra, pero sin botón de cancelar */
+function dentroDelLimite(turno: TurnoInfo, ahora: Date = new Date()): boolean {
+  const horas = (fechaHoraTurno(turno).getTime() - ahora.getTime()) / (1000 * 60 * 60);
+  return horas <= LIMITE_HORAS_CANCELACION;
 }
 
 export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
@@ -166,9 +177,13 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
   if (!isOpen) return null;
 
   // ── Próximo turno y historial ──────────────────────────────────────────────
-  const proximoTurno = turnos.find((t) => isCancelable(t)) ?? null;
-  const historial = turnos.filter((t) => !isUpcoming(t) || !['pendiente', 'confirmado'].includes(t.estado)).slice(0, 3);
-  const cancelables = turnos.filter(isCancelable);
+  // El backend manda los turnos del más nuevo al más viejo (con todos los profesionales). Los que
+  // vienen se ordenan del más cercano al más lejano: arriba queda el próximo de verdad.
+  const proximos = turnos
+    .filter(isProximo)
+    .sort((a, b) => fechaHoraTurno(a).getTime() - fechaHoraTurno(b).getTime());
+  const proximoTurno = proximos[0] ?? null;
+  const historial = turnos.filter((t) => !isProximo(t)).slice(0, 3);
 
   // ── Views ──────────────────────────────────────────────────────────────────
 
@@ -240,6 +255,7 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
           <p className="text-sm font-medium text-white uppercase tracking-wide truncate">{turno.servicio}</p>
           <p className="text-xs text-white/40 mt-0.5">
             {formatFecha(turno.fecha)} — {turno.hora.slice(0, 5)} hs
+            {turno.profesional_nombre && <> · con {turno.profesional_nombre}</>}
           </p>
         </div>
         {opts.badge}
@@ -263,6 +279,21 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
     );
   };
 
+  // Botón de cancelar, o el aviso si ya pasó el límite de 24 hs
+  const accionCancelar = (t: TurnoInfo, texto: string) =>
+    dentroDelLimite(t) ? (
+      <p className="text-xs text-amber-300/80 mt-1">
+        Faltan menos de 24 hs: ya no se puede cancelar online. Avisale a {t.profesional_nombre || profesionalNombre}.
+      </p>
+    ) : (
+      <button
+        onClick={() => { setTurnoAcancelar(t); setView('cancelar-confirm'); }}
+        className={`${ghostBtnSm} w-full mt-1`}
+      >
+        {texto}
+      </button>
+    );
+
   const renderMisTurnos = () => (
     <div className="px-6 py-6 flex flex-col gap-5">
       {cliente && (
@@ -276,14 +307,7 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
         {proximoTurno ? (
           renderTurnoCard(proximoTurno, {
             badge: estadoBadge(proximoTurno.estado),
-            action: (
-              <button
-                onClick={() => { setTurnoAcancelar(proximoTurno); setView('cancelar-confirm'); }}
-                className={`${ghostBtnSm} w-full mt-1`}
-              >
-                Cancelar este turno
-              </button>
-            ),
+            action: accionCancelar(proximoTurno, 'Cancelar este turno'),
           })
         ) : (
           <p className="text-xs text-white/30 italic">No tenés turnos próximos.</p>
@@ -312,24 +336,17 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
           Hola, <span className="text-white font-medium">{cliente.nombre}</span>
         </p>
       )}
-      <p className={darkLabel}>Turnos cancelables</p>
-      {cancelables.length === 0 ? (
+      <p className={darkLabel}>Tus próximos turnos</p>
+      {proximos.length === 0 ? (
         <p className="text-xs text-white/30 italic py-4 text-center">
           No tenés turnos pendientes para cancelar.
         </p>
       ) : (
         <div className="flex flex-col gap-3">
-          {cancelables.map((t) =>
+          {proximos.map((t) =>
             renderTurnoCard(t, {
               badge: estadoBadge(t.estado),
-              action: (
-                <button
-                  onClick={() => { setTurnoAcancelar(t); setView('cancelar-confirm'); }}
-                  className={`${ghostBtnSm} w-full mt-1`}
-                >
-                  Cancelar
-                </button>
-              ),
+              action: accionCancelar(t, 'Cancelar'),
             })
           )}
         </div>
@@ -359,6 +376,7 @@ export const TurnosPublicModal: React.FC<TurnosPublicModalProps> = ({
               ['Servicio', turnoAcancelar.servicio],
               ['Fecha', formatFecha(turnoAcancelar.fecha)],
               ['Hora', turnoAcancelar.hora.slice(0, 5) + ' hs'],
+              ...(turnoAcancelar.profesional_nombre ? [['Con', turnoAcancelar.profesional_nombre]] : []),
             ].map(([label, value]) => (
               <div key={label} className="flex justify-between">
                 <span className="text-white/40">{label}</span>
